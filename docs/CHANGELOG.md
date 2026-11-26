@@ -89,4 +89,18 @@
 - 快照审阅：`pkg.generated.mbti` +22 行纯加法（4 fn + 2 struct）；`cmd/main/pkg.generated.mbti` +1 行 `type Flags`；零删除零修改，API 冻结成立。
 - 防火墙：旧 API 输出除两处裁决 golden 行外逐字节不变；旧用例零改动全绿。
 - `git diff --stat`：15 个已跟踪文件 +941/-39；新增文件 7 个源码/文档 + 4 个 tools 脚本，自包含扫描零模块外引用。
-- 未执行 git commit（等待用户明确指示）。
+- 提交落地：本节所记 W1–W9 变更其后由 2026-11-17 的 9 个提交落地（`52f7535` … `437ca78`），2026-11-19 `dba8979` 追加 CI 工具链修正（latest 安装策略，移除不可满足的版本锁）。
+
+## 2026-11-26 · M0 仓库卫生 + L3/L5 收尾复核
+
+- 新增 pub 声明：无（库快照零变化）。
+- 快照 diff：零（`moon info` 后两处快照逐字节不变；相对开发前基线 `f304de0` 仍为纯加法：`pkg.generated.mbti` +22/−0、`cmd/main/pkg.generated.mbti` +1/−0）。
+- 变更：
+  - **M0 仓库卫生**：新增 `.gitattributes`（`* text=auto eol=lf`）并 renormalize / 重检出一回。此前 Windows `core.autocrlf=true` 下 38 个跟踪文件检出为 CRLF，`moon fmt` / `moon info` 写回 LF 后 `git status` 脏而 `git diff` 为空 —— 五门禁第 5 道快照门禁在本机不可审计。修复后 `git ls-files --eol` 全 `w/lf`，两命令不再产生脏状态；源码/快照字节零变化。
+  - **L3 外部 oracle（T-W3-6）**：新增 `tools/oracle-diff.sh` —— 静态 oracle 必跑（apksigner / zipalign 逐 flag 对 2026-11-16 官方清单；伪 flag `--v31-signing-enabled` 零容忍；V31 轮换注释 + 官方 `--rotation-min-sdk-version` + v3 伴生断言）；动态 oracle 可选（本机 `--help` flag 面差分），缺失显式 SKIPPED，退出码 78，不计通过。负路径实测：注入伪 flag → 退出码 1 变红（注入已还原）。
+  - **L5 变异自检对齐测试设计 §8.4**：`tools/mutation-selfcheck.sh` 由 3 类扩为 6 类 —— A 组（§8.4 规定）跳过 `validate_native_manifest` 哈希检查 / 密钥启发式 `looks_like_key_material` 恒 false / 篡改 `step_rank` 使 Zipalign>Apksigner；B 组保留原 W2 `set -eu` / W3 V31 / W6 位数上限回归。实跑 6/6 变红、还原后 110/110 复绿。
+  - **CI 可选加固 job**：`.github/workflows/ci.yml` 新增 `meta-gates`（job 级 `continue-on-error`，不阻塞五道主门禁），串起 ref-scan / parity / mutation-selfcheck / oracle-diff；oracle 退出码 78 按 SKIPPED 记录；L4 CLI 矩阵（PowerShell/Windows）该 runner 不适用，以显式 notice 指向本地实跑记录。五道主门禁与既有 job 结构不变。
+  - **簿记收尾**：开发文档 §8 DoD 勾选并新增 §10 收尾复核表；测试设计 §10 落地验收勾选、§5 L3 与 §8.4/§9 同步；两文状态行与 README §5 同步。
+- 测试增量：0（**110/110** 保持；`#skip` = 0；两处 golden 零改动）。
+- 复核证据（2026-11-26 本机，moon 0.1.20261119）：五门禁全 0；wasm/native 均 110/110；`tools/parity.sh` OK；`tools/mutation-selfcheck.sh` 6/6；`tools/ref-scan.sh` 0 悬空 / 18 pub fn / 14 变体；`tools/oracle-diff.sh` 静态通过 + 动态 SKIPPED(78)；`tools/cli-smoke.ps1` 13/13。
+- 裁决记录：无需（零 API 变化；M0 卫生、脚本与文档簿记，等价于用户「采纳推荐」的纯加固路线）。

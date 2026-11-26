@@ -1,7 +1,7 @@
 # moon_android · Android 打包链计划层
 
 > 独立发布单元 ｜ L4 工程交付 ｜ `preferred_target = wasm` ｜ Apache-2.0
-> 状态：`moon test` **110/110** 通过（2026-11-16 本机实测，wasm 与 native 双目标 parity）；本文件是本仓库唯一**说明**文档（docs/ 存放带日期的开发/测试设计文档与 CHANGELOG）。
+> 状态：`moon test` **110/110** 通过（2026-11-26 复核，wasm 与 native 双目标 parity）；本文件是本仓库唯一**说明**文档（docs/ 存放带日期的开发/测试设计文档与 CHANGELOG）。
 > 公开 API 以 `pkg.generated.mbti` 为准（由 `moon info` 生成，禁手工编辑）；加法性变更须登记簿记 + 快照审阅 + 快照门禁。
 
 ## 1. 定位与边界
@@ -100,7 +100,9 @@ pub trait BuildPlanner {
 - `cmd/main` 为薄 CLI（W8，2026-11-16 裁决采纳 A 案）：子命令 `gates` / `render` / `template` / `probe-jdk`；退出码 **0=成功 / 1=校验失败（stderr 打印库错误变体名）/ 2=用法错误**；stdout 只输出渲染文本/门禁清单/探测报告，永不输出密钥材料。不执行打包、不读密钥文件。
   - 示例：`moon run cmd/main -- render --package com.example.app --abis arm64-v8a --min-sdk 24 --target-sdk 34 --schemes V2,V3 --keystore-ref @keys/release.jks`
   - 退出码矩阵本地实跑：`tools/cli-smoke.ps1`（Windows）。
-- 门禁脚本（bash，自包含）：`tools/parity.sh`（wasm/native 双目标计数一致）、`tools/mutation-selfcheck.sh`（3 类缺陷注入必须变红后还原复绿）、`tools/ref-scan.sh`（悬空引用 + README 索引 + 错误簿记 14/14）。
+- 门禁脚本（bash，自包含）：`tools/parity.sh`（wasm/native 双目标计数一致）、`tools/mutation-selfcheck.sh`（6 类缺陷注入必须变红后还原复绿）、`tools/ref-scan.sh`（悬空引用 + README 索引 + 错误簿记 14/14）、`tools/oracle-diff.sh`（L3 静态官方 flag oracle 必跑；动态 oracle 缺失显式 SKIPPED/78，不计通过）。
+- CI：`five-gates` 五道主门禁阻塞；`meta-gates` 为可选加固 job（job 级 `continue-on-error`，执行 ref-scan / parity / mutation / oracle-diff，不阻塞主门禁）。
+- 行尾策略：`.gitattributes` 统一 LF（`* text=auto eol=lf`），避免 Windows `core.autocrlf` 造成「`git status` 脏而 `git diff` 为空」使快照门禁不可审计。
 - 复验：`moon clean` → `moon check --deny-warn` → `moon build` → `moon test` → `moon fmt --check` → `moon info` 后检查 `pkg.generated.mbti` 无意外 diff。
 - 本仓库为独立 Git 仓库，文档与 CI 均自包含，不依赖工作区其他目录。
 

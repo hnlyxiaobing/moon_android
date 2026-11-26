@@ -1,7 +1,8 @@
 # moon_android 打包计划保真与安全加固开发文档
 
-> 建立：2026-11-16 ｜ 状态：**已实施完成（W1–W9 全部落地，2026-11-16 终验全绿）** ｜ 适用仓库：本仓库（独立自包含）
+> 建立：2026-11-16 ｜ 状态：**已实施完成（W1–W9 全部落地，2026-11-16 实施；2026-11-26 收尾复核全绿）** ｜ 适用仓库：本仓库（独立自包含）
 > 实施注记：2026-11-16 用户「采纳推荐」批准 W2-A/W3-A/W5-A/W8-A 全部裁决项；W1–W9 按里程碑顺序实施完毕，`moon test` 110/110（wasm 与 native parity），逐包簿记见 [CHANGELOG.md](CHANGELOG.md)。下方 §0 基线为开发前历史快照，保留作证据。
+> 2026-11-26 收尾复核：五门禁与四门禁脚本（parity / mutation-selfcheck / ref-scan / cli-smoke）复跑全绿；补齐 M0 仓库卫生（`.gitattributes` 统一 LF，修复 Windows `core.autocrlf` 造成的快照脏状态）、L3 外部 oracle 脚本 `tools/oracle-diff.sh`（动态 oracle 缺失显式 SKIPPED/78）、CI 可选加固 job `meta-gates`（ref-scan / parity / mutation / oracle，非阻塞），并把变异自检对齐测试设计 §8.4 的 3 类核心不变量缺陷（连同工作包回归共 6/6）。证据见 §10 与 CHANGELOG 2026-11-26 条目。
 > 配套文档：[2026-11-16-test-system-design.md](2026-11-16-test-system-design.md)（验收测试 ID `T-W*-*` 出自该文档）
 > 本文所有「现状」结论均为 2026-11-16 对本仓库源码的实测核对，非转述历史文档。
 > 五门禁 2026-11-16 实跑：`check --deny-warn` 退出码 0；`build` 退出码 0；`test` **79/79 通过、0 条 #skip**（wasm）；`fmt --check` 退出码 0；`moon info` 后 `pkg.generated.mbti` 与 `cmd/main/pkg.generated.mbti` 快照 diff 为空。另实测 `moon test --target native` 亦 **79/79**（双目标等价，B2）。
@@ -259,14 +260,16 @@ M4（裁决后） W8（薄 CLI，若裁决选 A）
 
 ## 8. 完成定义（DoD，逐包勾选）
 
-- [ ] 新增 API 与 mbti 草案一致（偏差回写本文）
-- [ ] 快照 diff 纯加法，CHANGELOG 已登记
-- [ ] T-W*-* 验收全绿；#skip 显式标注原因
-- [ ] 五门禁全绿；CLI 对外契约零意外漂移（W8 若落地：退出码矩阵 0/1/2 逐例断言）
-- [ ] 防火墙回归：新函数合入后旧 API 在既有语料上输出逐字节不变 / 旧用例零改动全绿（纯文档包 W1 豁免；W2/W3 仅限书面裁决的 golden 行变化）
-- [ ] 畸形语料无 panic（新增解析路径进截断/变异扫描）
-- [ ] 零新第三方依赖；零许可不明二进制入库
-- [ ] README 能力/非目标同步；本文状态行更新「已交付+日期」
+> 勾选证据采集：2026-11-26 本机（moon 0.1.20261119）；明细见 §10 与 CHANGELOG 2026-11-26 条目。
+
+- [x] 新增 API 与 mbti 草案一致（偏差回写本文）——W4 2 struct + 2 fn、W5 1 fn、W7 1 fn 与 §5 草案逐字段一致；快照 18 pub fn / 26 值类型 / 14 错误变体。
+- [x] 快照 diff 纯加法，CHANGELOG 已登记——基线 f304de0 → HEAD：`pkg.generated.mbti` +22/−0，`cmd/main/pkg.generated.mbti` +1/−0。
+- [x] T-W*-* 验收全绿；#skip 显式标注原因——`moon test` 110/110（wasm 与 native），`#skip` 计数 0；T-W2/T-W3/T-W4/T-W5/T-W6/T-W7 断言用例在码，T-W1/T-W8/T-W9 由脚本层承载（ref-scan / cli-smoke 13/13 / parity / mutation / oracle-diff）。
+- [x] 五门禁全绿；CLI 对外契约零意外漂移（W8 若落地：退出码矩阵 0/1/2 逐例断言）——check/build/test/fmt/info 全 0；`tools/cli-smoke.ps1` 13/13 PASS（0/1/2 矩阵逐例）。
+- [x] 防火墙回归：新函数合入后旧 API 在既有语料上输出逐字节不变 / 旧用例零改动全绿（纯文档包 W1 豁免；W2/W3 仅限书面裁决的 golden 行变化）——W4/W5/W7 防火墙用例在码；W2/W3 仅裁决 golden 行变化；mutation-selfcheck 6/6 缺陷注入变红并还原复绿。
+- [x] 畸形语料无 panic（新增解析路径进截断/变异扫描）——mutation 语料 1200 变异体（包名/soname/sha256/版本号）仅声明错误或放行，零 panic/挂起。
+- [x] 零新第三方依赖；零许可不明二进制入库——`moon.mod` 无依赖声明；仓库零二进制/资产 fixture。
+- [x] README 能力/非目标同步；本文状态行更新「已交付+日期」——README §1/§3/§5 同步 18 函数索引与门禁脚本；本文状态行标注 2026-11-26 收尾复核。
 
 ## 9. 风险登记
 
@@ -279,3 +282,37 @@ M4（裁决后） W8（薄 CLI，若裁决选 A）
 | 薄 CLI 退出码契约一次冻结后难改 | 中 | W8 须裁决；契约写入 README 与测试矩阵后再合入 |
 | 密钥检测为启发式（可被无前缀裸 base64 绕过） | 中 | README 诚实声明「启发式防线，非密码学保证」；纵深防御归组合根 |
 | 本机 build-tools 35.0.0 与锁值 34.0.0 差距（B25） | 低 | 真机轮统一；本轮文本层不受影响 |
+
+## 10. 收尾复核与补充交付（2026-11-26）
+
+> 本节记录 W1–W9 之后、按配套测试设计 §5/§8/§9/§10 逐项核对时发现的**文档-代码落差**及其补齐。零 API 变化、零第三方依赖、五门禁与既有金样零改动。
+
+### 10.1 M0 仓库卫生（.gitattributes 统一 LF）
+
+- 缺陷：仓库无 `.gitattributes`；Windows 主机 `core.autocrlf=true` 时 38 个跟踪文件检出为 CRLF，`moon fmt` / `moon info` 写回 LF 后 `git status` 脏而 `git diff` 为空 —— 五门禁第 5 道「快照 `git diff --exit-code`」在本机不可审计。
+- 修复：新增 `.gitattributes`（`* text=auto eol=lf`），索引 renormalize 并重检出一回。修复后 `git ls-files --eol` 全部 `w/lf`，`moon info` / `moon fmt` 不再产生脏状态。
+- 边界：仅行尾策略，源码/快照字节内容零变化（快照 diff 仍为零）。
+
+### 10.2 L3 外部 oracle 差分落地（T-W3-6）
+
+- 新增 `tools/oracle-diff.sh`：静态 oracle 必跑——渲染文本中 apksigner / zipalign 的每个 flag 必须在 2026-11-16 抓取的官方 flag 清单内；官方不存在的 `--v31-signing-enabled` 零容忍；V31 配置必须渲染轮换语义注释 + 官方 `--rotation-min-sdk-version` 且保留 v3 flag。
+- 动态 oracle 可选：本机存在 apksigner/zipalign 时与 `--help` flag 面逐条差分；缺失 → 显式 **SKIPPED（退出码 78）**，不计入通过数（测试设计 §5/§6.4 口径）。
+- 负路径实测：向渲染注入伪 flag 后脚本以退出码 1 变红（2026-11-26 临时注入、已还原）。
+
+### 10.3 L5 变异自检对齐 §8.4 + CI 可选加固 job
+
+- `tools/mutation-selfcheck.sh` 由「W2/W3/W6 回归 3 类」扩展为两组共 6 类：**A 组（§8.4 规定）** 跳过 `validate_native_manifest` 哈希检查 / 放行 `looks_like_key_material` 恒 false / 篡改 `step_rank` 使 Zipalign>Apksigner；**B 组** 原有 W2/W3/W6 回归。实跑 6/6 缺陷变红、还原后 110/110 复绿。
+- `.github/workflows/ci.yml` 新增 `meta-gates` job（job 级 `continue-on-error`，不阻塞五道主门禁）：串起 ref-scan / parity / mutation-selfcheck / oracle-diff；oracle 退出码 78 按 SKIPPED 记录。L4 CLI 矩阵（PowerShell/Windows）在该 runner 不适用，显式 notice 指向本地实跑记录。
+
+### 10.4 复核结论（2026-11-26 本机，moon 0.1.20261119）
+
+| 项 | 结果 |
+|---|---|
+| 五门禁 | check --deny-warn=0；build=0；test 110/110（wasm）=0；fmt --check=0；moon info 后两处快照 diff=0 |
+| 原生目标 | `moon test --target native` 110/110 |
+| `tools/parity.sh` | wasm/native 均 110/110、failed: 0 |
+| `tools/mutation-selfcheck.sh` | 6/6 缺陷变红、还原复绿 |
+| `tools/ref-scan.sh` | 悬空引用 0；README 18 pub fn 索引齐；错误簿记 14/14 |
+| `tools/oracle-diff.sh` | 静态 oracle 通过；动态 oracle SKIPPED（本机无 build-tools，exit 78） |
+| `tools/cli-smoke.ps1` | 13/13 PASS（退出码矩阵 0/1/2 逐例） |
+| #skip 计数 | 0 |

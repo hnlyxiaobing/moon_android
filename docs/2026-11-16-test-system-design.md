@@ -1,7 +1,8 @@
 # moon_android 测试系统设计（第一性原理）
 
-> 建立：2026-11-16 ｜ 状态：**已全部落地（W1–W9 验收完成，2026-11-16 终验 110/110）** ｜ 适用仓库：本仓库（独立自包含）
-> 实施注记：T-W*-* 验收项随 W1–W9 全部落地；实跑证据：双目标 parity 110/110、变异自检 3/3 缺陷变红还原复绿、ref-scan 14/14 簿记、cli-smoke 13/13 PASS；逐包簿记见 [CHANGELOG.md](CHANGELOG.md)。下方基线为开发前历史快照，保留作证据。
+> 建立：2026-11-16 ｜ 状态：**已全部落地（W1–W9 验收完成，2026-11-16 终验 110/110；2026-11-26 收尾复核全绿）** ｜ 适用仓库：本仓库（独立自包含）
+> 实施注记：T-W*-* 验收项随 W1–W9 全部落地；实跑证据：双目标 parity 110/110、变异自检 6/6 缺陷变红还原复绿（A 组 §8.4 3 类 + B 组工作包回归 3 类）、ref-scan 14/14 簿记、cli-smoke 13/13 PASS；逐包簿记见 [CHANGELOG.md](CHANGELOG.md)。下方基线为开发前历史快照，保留作证据。
+> 2026-11-26 收尾复核：补齐 L3 外部 oracle 脚本 `tools/oracle-diff.sh`（静态必跑 / 动态缺失显式 SKIPPED 78）与 L5 元门禁 CI 可选 job（`.github/workflows/ci.yml` `meta-gates`）；变异自检对齐 §8.4；`.gitattributes` 统一 LF 使快照门禁可审计。证据见 §10 勾选与 CHANGELOG 2026-11-26 条目。
 > 配套文档：[2026-11-16-packaging-plan-fidelity-dev-plan.md](2026-11-16-packaging-plan-fidelity-dev-plan.md)（`T-W*-*` 验收 ID 一一对应）
 > 现状基线：2026-11-16 实测五门禁全绿，`moon test` 79/79（wasm）与 79/79（native），零 #skip；B# 证据行见配套文档 §0。
 
@@ -91,6 +92,7 @@ builder 能力清单（现有 + W9 扩展）：
 | 本机 JDK（动态，可选） | probe_jdk 结论 vs `java -version` 实测 | 采集器属组合根；R runner 只做受控快照差分 |
 
 纪律：oracle 缺失 → 显式 SKIPPED + 原因；oracle 版本随结果登记（build-tools 锁 34.0.0，B25）。静态 oracle 以 2026-11-16 抓取的官方文档为准，文档更新须重核（易变事实 [需联网核实]）。
+落地（2026-11-26）：`tools/oracle-diff.sh` —— 静态 oracle 必跑（渲染命令逐 flag 比对官方清单 + 伪 flag `--v31-signing-enabled` 零容忍 + V31 轮换注释/`--rotation-min-sdk-version`/v3 伴生断言）；动态 oracle 可选（本机 `apksigner sign --help` / `zipalign --help` flag 面差分），工具缺失或不可用 → 显式 SKIPPED，退出码 78，不计入通过数。
 R runner：样本路径 + 登记哈希 → 哈希不符拒绝执行 → 规范化差分 → 报告「本地已差分 + 哈希 + 日期」；入库 #skip 用例保留不删，真实结论永不进入通过计数。当前本库零真实样本依赖，R 层为设计保留。
 
 ## 6. 覆盖矩阵与错误簿记
@@ -236,13 +238,14 @@ R runner：样本路径 + 登记哈希 → 哈希不符拒绝执行 → 规范�
 1. **快照门禁**：`moon info` + `git diff --exit-code -- pkg.generated.mbti cmd/main/pkg.generated.mbti`（ci.yml 已在码）；加法包 diff 必须纯加法。
 2. **双目标等价**：`tools/parity.sh`（W9）——wasm/native 各跑 `moon test` 并比对渲染类用例输出逐字节 diff=0；现状手工双跑已验证 79/79×2（B2）。
 3. **错误簿记门禁**：§6.2 与测试代码双向核对（grep 变体名），缺一即红；MissingGate 人工触发单列。
-4. **变异自检**：`tools/mutation-selfcheck.sh`（W9）注入 3 类缺陷——①跳过 `validate_native_manifest` 哈希检查 ②放行 `looks_like_key_material` 恒 false ③篡改 `step_rank` 使 Zipalign>Apksigner——套件必须变红后还原复绿。
+4. **变异自检**：`tools/mutation-selfcheck.sh`（W9；2026-11-26 对齐本节）注入 6 类缺陷——**A 组（本节规定）** ①跳过 `validate_native_manifest` 哈希检查 ②放行 `looks_like_key_material` 恒 false ③篡改 `step_rank` 使 Zipalign>Apksigner；**B 组（工作包缺陷回归）** ④移除渲染头 `set -eu`（W2）⑤V31 轮换标记失效（W3）⑥`jdk_major` 位数上限失效（W6）——每类必须使套件变红，还原后 110/110 复绿。
 5. **计数纪律**：#skip 不计通过；测试过滤串以 `*` 结尾防空转假绿；一切计数以实跑为准。
 6. **引用实存性扫描**：`tools/ref-scan.sh`（W9）——注释/帮助文本/ci.yml/脚本引用的仓库内路径全部实存；README API 索引与快照逐条一致（含 pub trait）；兄弟模块文件引用/工作区路径零命中。
 
 ## 9. CI 集成与执行入口
 
 五门禁不变（ci.yml 在码，wasm 后端）；L0/L1/L2 挂 `moon test`；L3/L4/R/parity/mutation 为脚本层可选 job，缺失显式 SKIPPED。
+2026-11-26 落地：`.github/workflows/ci.yml` 新增 `meta-gates` 可选加固 job（job 级 `continue-on-error`，不阻塞五道主门禁），串起 ref-scan / parity / mutation-selfcheck / oracle-diff；oracle 退出码 78 按 SKIPPED 记录；L4 CLI 矩阵（PowerShell/Windows）在该 runner 不适用，以显式 notice 指向本地实跑记录。
 复验命令（本仓库自包含）：
 
 ```sh
@@ -254,9 +257,9 @@ moon fmt --check
 moon info
 git diff --exit-code -- pkg.generated.mbti cmd/main/pkg.generated.mbti
 # 可选加固层（W9 落地后）：
-sh tools/parity.sh
-sh tools/mutation-selfcheck.sh
-sh tools/ref-scan.sh
+bash tools/parity.sh
+bash tools/mutation-selfcheck.sh
+bash tools/ref-scan.sh
 ```
 
 ## 10. 维护规则与验收清单
@@ -267,11 +270,11 @@ sh tools/ref-scan.sh
 4. 每包合入 ⇒ 开发文档 DoD 勾选 + 矩阵现状刷新 + CHANGELOG 测试增量。
 5. 「通过」须可复验：命令 + 日期 + 计数；SKIPPED 永远单列。
 
-落地验收（逐层勾选）：
-- [ ] L0：79 例基线保持全绿（每包合入后重测计数）
-- [ ] L1：P1–P10 全绿 + ≥1000 变异体扫描零 panic（W9）
-- [ ] L2：两处 golden 与源码一致；重录须书面裁决（W2/W3）
-- [ ] L3：静态 oracle 比对在码；动态 oracle 缺失显式 SKIPPED（W3/W9）
-- [ ] L4：退出码矩阵 0/1/2 逐例实跑（W8 裁决选 A 后；未裁决前本行保持「未实现」）
-- [ ] L5：六道元门禁脚本化并挂 CI 可选 job（W9）
-- [ ] R：设计保留，当前零样本；真实样本永不入库
+落地验收（逐层勾选；2026-11-26 本机 moon 0.1.20261119 复核）：
+- [x] L0：110 例基线保持全绿（每包合入后重测计数）——wasm 110/110、native 110/110。
+- [x] L1：P1–P10 全绿 + ≥1000 变异体扫描零 panic（W9）——P1/P4/P5/P6/P8/P9/P10 在 `properties_test.mbt`，P2/P3 在既有用例；mutation 语料 1200 变异体零 panic/挂起。
+- [x] L2：两处 golden 与源码一致；重录须书面裁决（W2/W3）——两处 golden 在码、双次渲染逐字一致；W2/W3 重录有 CHANGELOG 书面裁决记录。
+- [x] L3：静态 oracle 比对在码；动态 oracle 缺失显式 SKIPPED（W3/W9）——`tools/oracle-diff.sh` 静态 oracle 通过；本机无 build-tools → 动态 oracle 显式 SKIPPED（exit 78），未计入通过。
+- [x] L4：退出码矩阵 0/1/2 逐例实跑（W8 裁决选 A 后；未裁决前本行保持「未实现」）——`tools/cli-smoke.ps1` 13/13 PASS（0/1/2 逐例，密钥路径 stdout 零泄漏）。
+- [x] L5：六道元门禁脚本化并挂 CI 可选 job（W9）——ref-scan / parity / mutation-selfcheck / oracle-diff 脚本在码；`ci.yml` `meta-gates` 可选 job（2026-11-26）；快照门禁在 `five-gates` 第 5 道。
+- [x] R：设计保留，当前零样本；真实样本永不入库——仓库零文件 fixture、零第三方二进制。
