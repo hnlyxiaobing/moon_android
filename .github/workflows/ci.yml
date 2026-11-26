@@ -14,6 +14,10 @@
 #        第三方包本地缓存下的快照不受本仓库版本控制，不在 diff 范围。）
 # （可选 moon clean：仅清理，continue-on-error，不参与判定）
 #
+# 可选加固层 job `meta-gates`（独立 job，job 级 continue-on-error，不阻塞五道主门禁）：
+#   ref-scan / parity / mutation-selfcheck / L3 oracle-diff（动态 oracle 缺失 → 显式
+#   SKIPPED 退出码 78，按 SKIPPED 记录，永不计入通过数）。
+#
 # 工具链版本说明：
 #   （2026-11-19 起不再钉死：安装脚本只提供 latest，版本化产物一律 HTTP 403，
 #     详见下方依赖策略末条）
@@ -117,3 +121,55 @@ jobs:
         shell: bash
         continue-on-error: true
         run: moon clean
+
+  # 可选加固层（测试系统设计 §8/§9）：L5 元契约门禁 + L3 外部 oracle 差分。
+  # 语义：脚本自身失败 → 本 job 失败，但 job 级 continue-on-error 使其不阻塞
+  # 五道主门禁；L3 动态 oracle 缺失 → 脚本显式 SKIPPED（退出码 78），
+  # 按 SKIPPED 记录，永不计入通过数（与 §6.4 计数纪律一致）。
+  meta-gates:
+    name: "meta-gates (optional: ref-scan / parity / mutation / oracle)"
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout moon_android
+        uses: actions/checkout@v5
+
+      - name: Install MoonBit toolchain (latest)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.moon/tmp"
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh -o "$HOME/.moon/tmp/install.sh"
+          bash "$HOME/.moon/tmp/install.sh"
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: "Meta 1/4 · ref-scan (dangling refs / README index / error ledger 14/14)"
+        shell: bash
+        run: bash tools/ref-scan.sh
+
+      - name: "Meta 2/4 · parity (wasm/native test summary equality)"
+        shell: bash
+        run: bash tools/parity.sh
+
+      - name: "Meta 3/4 · mutation self-check (6 injected defects must go red)"
+        shell: bash
+        run: bash tools/mutation-selfcheck.sh
+
+      - name: "Meta 4/4 · L3 oracle diff (exit 78 = explicit SKIPPED)"
+        shell: bash
+        run: |
+          set +e
+          bash tools/oracle-diff.sh
+          rc=$?
+          set -e
+          if [ "$rc" -eq 78 ]; then
+            echo "::notice::L3 oracle-diff SKIPPED: dynamic oracle unavailable on this runner (static oracle passed). SKIPPED 不计入通过数。"
+            exit 0
+          fi
+          exit "$rc"
+
+      - name: "L4 CLI smoke (Windows-only; recorded locally in docs/CHANGELOG.md)"
+        shell: bash
+        run: |
+          echo "::notice::L4 exit-code matrix is executed locally via tools/cli-smoke.ps1 (PowerShell/Windows); ubuntu runner cannot run it. See docs/CHANGELOG.md 2026-11-16 W8 entry and 2026-11-26 closure entry."
+
