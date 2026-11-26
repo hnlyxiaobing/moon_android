@@ -1,0 +1,9 @@
+# 行尾策略（M0 仓库卫生）：仓库内文本一律 LF。
+#
+# 背景：Windows 默认 core.autocrlf=true 会把检出写成 CRLF。`moon fmt` /
+# `moon info` 写回 LF 后，`git status` 显示文件被修改而 `git diff` 为空，
+# 快照门禁（`git diff --exit-code -- *.mbti`）因此不可审计。统一 eol=lf 后
+# 检出与格式化结果一致，快照门禁恢复可审计性（见 docs/CHANGELOG.md）。
+#
+# 二进制类型不在本仓库（零第三方二进制/资产入库），text=auto 让 Git 自行判定。
+* text=auto eol=lf
