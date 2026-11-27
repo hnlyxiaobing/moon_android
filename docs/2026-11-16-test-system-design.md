@@ -1,10 +1,10 @@
 # moon_android 测试系统设计（第一性原理）
 
-> 建立：2026-11-16 ｜ 状态：**已全部落地（W1–W9 验收完成，2026-11-16 终验 110/110；2026-11-26 收尾复核全绿）** ｜ 适用仓库：本仓库（独立自包含）
+> 建立：2026-11-16 ｜ 状态：**已全部落地（W1–W9 验收完成；2026-11-27 本机复验 110/110）** ｜ 适用仓库：本仓库（独立自包含）
 > 实施注记：T-W*-* 验收项随 W1–W9 全部落地；实跑证据：双目标 parity 110/110、变异自检 6/6 缺陷变红还原复绿（A 组 §8.4 3 类 + B 组工作包回归 3 类）、ref-scan 14/14 簿记、cli-smoke 13/13 PASS；逐包簿记见 [CHANGELOG.md](CHANGELOG.md)。下方基线为开发前历史快照，保留作证据。
 > 2026-11-26 收尾复核：补齐 L3 外部 oracle 脚本 `tools/oracle-diff.sh`（静态必跑 / 动态缺失显式 SKIPPED 78）与 L5 元门禁 CI 可选 job（`.github/workflows/ci.yml` `meta-gates`）；变异自检对齐 §8.4；`.gitattributes` 统一 LF 使快照门禁可审计。证据见 §10 勾选与 CHANGELOG 2026-11-26 条目。
 > 配套文档：[2026-11-16-packaging-plan-fidelity-dev-plan.md](2026-11-16-packaging-plan-fidelity-dev-plan.md)（`T-W*-*` 验收 ID 一一对应）
-> 现状基线：2026-11-16 实测五门禁全绿，`moon test` 79/79（wasm）与 79/79（native），零 #skip；B# 证据行见配套文档 §0。
+> 当前交付基线：2026-11-27 本机复验 `moon test` 110/110（wasm 与 native parity），零 `#skip`；B# 证据行见配套文档 §0。开发前 2026-11-16 的 79/79 仅为历史快照。
 
 ## 1. 第一性原理：本库的正确性是什么
 
@@ -16,7 +16,7 @@
 | A1 | 渲染保真 | 脚本文本与计划值一一对应；命令模板落在官方工具真实 flag 面内；步骤顺序/输入输出/版本锁逐行忠实 | `--v31-signing-enabled` 伪 flag（B21 已抓住）；渲染行与 plan.steps 错位 |
 | A2 | 完整性 fail-closed | 可校验项不一致必被报告；未登记哈希 ≠ 通过；校验失败必须阻断后续危险动作 | 未登记 sha256 仍渲染清单；`sha256sum -c` 失败后仍 `cp`（B12 已抓住） |
 | A3 | 边界纯净 | 只输出声明的纯值/文本；零 I/O、零进程、零密钥材料泄漏；不产出执行结果 | 渲染文本含 keystore 口令；函数偷偷读文件 |
-| A4 | 输入安全 | 任意畸形字符串不 panic/不越界/整数不回绕伪匹配；路径不逃逸 | ≥10 位版本号 Int32 回绕伪匹配（B19）；`../` 穿越；heredoc 分隔符注入 |
+| A4 | 输入安全 | 任意畸形字符串不 panic/不越界/整数不回绕伪匹配；路径不逃逸 | ≥10 位版本号 Int32 回绕伪匹配（B19）；父目录穿越；heredoc 分隔符注入 |
 | A5 | 契约稳定 | mbti 只加法；14 错误变体集合冻结；golden 确定性；退出码矩阵（若 W8 落地）不变 | 新包偷偷改旧函数输出；新增错误变体 |
 | A6 | 平台等价 | wasm 与 native 同输入同输出（含渲染文本逐字节） | 某后端 Char/Int 语义差异导致渲染分叉 |
 
@@ -25,12 +25,12 @@
 ## 2. 测试分层
 
 ```text
-L0 单元与程序化 fixture（每个 pub fn 行为样例）——现状 79 例主体
-L1 性质与变异（变形律 P1–P10 / 字符串变异 / 边界值）——W9 待建
+L0 单元与程序化 fixture（每个 pub fn 行为样例）——现状 110 例主体
+L1 性质与变异（变形律 P1–P10 / 字符串变异 / 边界值）——已落地：`properties_test.mbt`、`mutation_wbtest.mbt`
 L2 受控黄金差分（内联 golden 全文快照）——现状 2 处
-L3 外部 oracle 差分（官方 apksigner/aapt2/zipalign CLI 形态，本地可选 SKIPPED）——W3/W9 待建
-L4 CLI 场景 E2E（退出码矩阵 0/1/2）——W8 裁决后待建；当前无 CLI（B14）
-L5 元契约门禁（快照/错误簿记/双目标等价/变异自检/引用实存性）——部分在码（ci.yml），脚本层 W9 待建
+L3 外部 oracle 差分（官方 apksigner/aapt2/zipalign CLI 形态，本地可选 SKIPPED）——静态 oracle 已落地；动态 oracle 缺工具时显式 SKIPPED
+L4 CLI 场景 E2E（退出码矩阵 0/1/2）——已落地：`cmd/main`、`tools/cli-smoke.ps1`
+L5 元契约门禁（快照/错误簿记/双目标等价/变异自检/引用实存性）——脚本已落地并挂可选 `meta-gates` job
 R  真实样本本地 runner（仓库外 .so/APK 路径 + SHA-256 门禁 + 显式 SKIPPED）——设计保留，当前零样本
 ```
 
@@ -63,18 +63,18 @@ builder 能力清单（现有 + W9 扩展）：
 
 ## 4. L1 性质与变异
 
-**变形律 P#**（W9 落地；标注现状）：
+**变形律 P#**（W9 已落地；标注现状）：
 
-- P1 确定性律：`f(x)` 双次调用逐字节相等（plan_build/render_script/render_template_script/render_native_manifest/probe_jdk）。现状：render 双例在码（B17），其余 W9 补齐。
+- P1 确定性律：`f(x)` 双次调用逐字节相等（plan_build/render_script/render_template_script/render_native_manifest/probe_jdk）。现状：`properties_test.mbt` 已覆盖。
 - P2 ABI 覆盖律：`plan_build(c, abis).config.abis == abis`（abis 非空时）；空时回落 `c.abis`。现状：在码。
 - P3 attach 纯函数律：`attach_native_hashes(libs, hashes)` 不修改两个输入数组。现状：在码。
-- P4 多重集合序不变律：`verify_artifact` 对 `artifact.abis`/`signatures` 的任意排列结果不变。现状：**缺口 → W9**。
-- P5 ABI 往返律：`parse_abi_dir_name(abi_dir_name(a)) == a`，4 ABI 穷举。现状：**缺口 → W9**。
-- P6 清单往返律：`render_native_manifest` 数据行数 == libs 长度，每行 `lib/<dir>/<soname>  sha256=<hex>` 与条目双射。现状：**缺口 → W9**。
+- P4 多重集合序不变律：`verify_artifact` 对 `artifact.abis`/`signatures` 的任意排列结果不变。现状：`properties_test.mbt` 已覆盖。
+- P5 ABI 往返律：`parse_abi_dir_name(abi_dir_name(a)) == a`，4 ABI 穷举。现状：`properties_test.mbt` 已覆盖。
+- P6 清单往返律：`render_native_manifest` 数据行数 == libs 长度，每行 `lib/<dir>/<soname>  sha256=<hex>` 与条目双射。现状：`properties_test.mbt` 已覆盖。
 - P7 **防火墙律**：任一 W# 合入后，旧函数全部既有用例**零改动全绿**、旧 API 在全部既有语料上输出逐字节不变（W2/W3 仅限书面裁决的 golden 行变化，且负例/错误路径用例仍零改动）。现状：作为每包 DoD 门禁，W9 固化为脚本断言。
-- P8 模板一致律：`plan_template(p).build_plan == plan_build(p.config, [])`（步骤/输入/输出/生效配置逐字段）。现状：**缺口 → W9**。
-- P9 heredoc 安全律：任一生成文件 content 含自身分隔符整行 → `InvalidTemplate`；不含时渲染文本中分隔符恰出现 2 次（开/闭）。现状：负例在码，计数断言 W9 补。
-- P10 XML 转义律：`render_manifest`/`render_strings` 输出中，文本节点与属性值内无裸 `& < > " '`（实体除外）；app_name/entry_url 注入五字符必被转义。现状：五字符用例在码，全文扫描断言 W9 补。
+- P8 模板一致律：`plan_template(p).build_plan == plan_build(p.config, [])`（步骤/输入/输出/生效配置逐字段）。现状：`properties_test.mbt` 已覆盖。
+- P9 heredoc 安全律：任一生成文件 content 含自身分隔符整行 → `InvalidTemplate`；不含时渲染文本中分隔符恰出现 2 次（开/闭）。现状：`properties_test.mbt` 已覆盖。
+- P10 XML 转义律：`render_manifest`/`render_strings` 输出中，文本节点与属性值内无裸 `& < > " '`（实体除外）；app_name/entry_url 注入五字符必被转义。现状：`properties_test.mbt` 已覆盖。
 
 **字符串位翻转/变异**（格式依赖口径）：本库输入多为自由字符串，翻转后可能仍是合法输入——断言口径为「**要么报声明的 14 变体之一，要么输出与翻转前不同**」，不得断言全部必错（防假绿）。哈希/版本号等规格字段例外：单字符破坏必被对应规格校验拒绝（`is_sha256_hex`/`jdk_major` fail-closed）。
 
@@ -99,37 +99,37 @@ R runner：样本路径 + 登记哈希 → 哈希不符拒绝执行 → 规范�
 
 ### 6.1 能力×场景×安全 覆盖矩阵
 
-现状列来自 P4 实测（B#）；✓=在码，△=部分，✗=缺口。
+现状列来自当前源码、测试与脚本复核；✓=在码，△=部分，✗=缺口。
 
-| ID | 能力/场景 | L0 | L1 | L2 | L3 | L4 | 现状（P4） | 缺口→W# |
+| ID | 能力/场景 | L0 | L1 | L2 | L3 | L4 | 现状（当前复核） | 缺口→W# |
 |---|---|---|---|---|---|---|---|---|
-| F1 | plan_build 规范 10 步/全序 | ✓ | △ | — | — | ✗ | 正例+负例在码；InvalidStepOrder 仅渲染入口可达（B4） | W1 措辞 / W9 P7 |
-| F2 | render_script 确定性渲染 | ✓ | △ | ✓ | ✗ | ✗ | golden+双次一致（B17）；无 set -eu（B12） | W2 / W9 P1 |
-| F3 | 密钥引用制四入口 | ✓ | ✗ | ✓ | — | ✗ | 10 处断言（B6/B16） | W9 变异 |
-| F4 | 签名方案校验 | ✓ | ✗ | △ | ✗ | ✗ | 冲突矩阵在码；渲染伪 flag（B21） | W3 |
-| F5 | 版本锁 7+1 | ✓ | ✗ | ✓ | — | ✗ | 逐字段负例在码（B5） | W9 边界 |
-| F6 | 包名校验 | ✓ | △ | — | — | ✗ | 规则矩阵在码 | W9 变异 |
-| F7 | ABI 名/反解/基线 | ✓ | ✗ | — | — | ✗ | 正反例在码；往返律缺 | W9 P5 |
-| F8 | verify_artifact | ✓ | ✗ | — | — | ✗ | 6 例在码；序不变律缺（B8） | W9 P4 / W1 措辞 |
-| F9 | ci_gate_plan | ✓ | ✗ | — | — | ✗ | 顺序断言在码（B23） | — |
-| F10 | plan_template 6 文件 | ✓ | △ | ✓ | — | ✗ | 内容映射+转义在码；一致律缺 | W9 P8/P10 |
-| F11 | render_template_script 四阶段 | ✓ | △ | ✓ | ✗ | ✗ | golden+篡改负例在码；fail-open（B12） | W2 / W9 P9 |
-| F12 | .so 清单 fail-closed | ✓ | ✗ | — | — | ✗ | 未登记拒绝在码；往返律缺 | W9 P6 |
-| F13 | 资产注入校验 | ✓ | △ | ✓ | — | ✗ | 穿越/重复/坏哈希在码 | W2 阻断 / W9 变异 |
-| F14 | probe_jdk | ✓ | △ | — | △ | ✗ | 11+2 例矩阵；溢出缺口（B19）；严格模式缺（B18） | W6 / W7 / W9 边界 |
-| F15 | BuildPlanner trait | ✓ | — | — | — | — | wbtest 兑现在码；README 漏列（B1） | W1 |
-| F16 | 错误模型 14 变体 | ✓ | — | — | — | — | 14/14 显式断言；MissingGate 死变体（B9/B16） | W1 声明 |
-| S1 | 计划→渲染→校验 全链 | △ | ✗ | △ | ✗ | ✗ | 各段独立在码，无串联用例 | W9 |
-| S2 | 模板→脚本 全链 | △ | ✗ | ✓ | ✗ | ✗ | golden 覆盖单 ABI；双 ABI+资产串联缺 | W9 |
-| S3 | 清单→回填→校验→渲染 全链 | △ | ✗ | — | — | ✗ | 各段在码，串联缺 | W9（W5 互操作） |
-| S4 | JDK 采集快照→评估→诊断 | ✓ | ✗ | — | △ | ✗ | 受控快照在码；真实 oracle 可选 | W9 / R |
-| C1 | 密钥零嵌入/零泄漏 | ✓ | ✗ | ✓ | — | ✗ | 四入口+渲染泄漏断言在码 | W9 变异自检 |
-| C2 | 穿越/注入拒绝 | ✓ | △ | ✓ | — | ✗ | heredoc/路径/soname 负例在码 | W9 变异 |
-| C3 | 未登记 fail-closed | ✓ | ✗ | — | — | ✗ | 清单/渲染拒绝在码 | W9 恒等式 |
-| C4 | 脚本失败阻断语义 | ✗ | ✗ | ✗ | ✗ | ✗ | **fail-open（B12）** | W2 |
-| C5 | 防火墙（新函数不改旧语义） | △ | ✗ | △ | — | ✗ | 靠 DoD 人工执行，未脚本化 | W9 P7 |
-| C6 | 许可红线（F-D 零入库） | ✓ | — | — | — | — | 零文件 fixture、零二进制（B15） | W9 ref-scan |
-| C7 | CLI flag 保真（官方工具面） | ✗ | ✗ | ✗ | ✗ | ✗ | **伪 flag（B21）** | W3 |
+| F1 | plan_build 规范 10 步/全序 | ✓ | △ | — | — | ✓ | 正例+负例在码；InvalidStepOrder 仅渲染入口可达（B4）；CLI render 冒烟通过 | — |
+| F2 | render_script 确定性渲染 | ✓ | ✓ | ✓ | ✗ | ✓ | golden+双次一致；`set -eu` 在码；CLI render 退出码/输出冒烟通过 | — |
+| F3 | 密钥引用制四入口 | ✓ | ✓ | ✓ | — | ✓ | 10 处断言（B6/B16）；CLI 密钥拒绝与 stdout 无泄漏冒烟通过 | — |
+| F4 | 签名方案校验 | ✓ | ✗ | △ | ✓ | △ | 冲突矩阵在码；V31 已移除伪 flag，渲染轮换注释 + v3 flag，静态 oracle 在码 | — |
+| F5 | 版本锁 7+1 | ✓ | ✗ | ✓ | — | ✗ | 逐字段负例在码（B5） | — |
+| F6 | 包名校验 | ✓ | ✓ | — | — | ✓ | 规则矩阵与 300 例变异语料在码；CLI 坏包名退出码 1 冒烟通过 | — |
+| F7 | ABI 名/反解/基线 | ✓ | ✓ | — | — | ✗ | 正反例与 P5 四 ABI 往返律在码 | — |
+| F8 | verify_artifact | ✓ | ✓ | — | — | ✗ | 6 例在码；P4 ABI/签名序不变律在码 | — |
+| F9 | ci_gate_plan | ✓ | ✗ | — | — | ✓ | 顺序断言与 CLI `gates` 七行/退出码 0 冒烟在码 | — |
+| F10 | plan_template 6 文件 | ✓ | ✓ | ✓ | — | ✗ | 内容映射、P8 一致律与 P10 转义律在码 | — |
+| F11 | render_template_script 四阶段 | ✓ | ✓ | ✓ | ✗ | ✓ | golden、P9 heredoc 安全律与 `set -eu` 在码；CLI template 冒烟通过 | — |
+| F12 | .so 清单 fail-closed | ✓ | ✓ | — | — | ✗ | 未登记拒绝与 P6 清单往返律在码 | — |
+| F13 | 资产注入校验 | ✓ | ✓ | ✓ | — | ✗ | 穿越/重复/坏哈希负例与变异语料在码 | — |
+| F14 | probe_jdk | ✓ | ✓ | — | △ | ✓ | 11+2 例矩阵；溢出防护与 strict 入口均在码；CLI probe/strict 冒烟通过 | — |
+| F15 | BuildPlanner trait | ✓ | — | — | — | — | wbtest 兑现在码；README API 索引已列明 | — |
+| F16 | 错误模型 14 变体 | ✓ | — | — | — | — | 14/14 显式断言；MissingGate 死变体已声明保留（B9/B16） | — |
+| S1 | 计划→渲染→校验 全链 | △ | ✗ | △ | ✗ | △ | 库层各段独立、无单一串联用例；CLI 冒烟覆盖计划→渲染，不覆盖 verify | — |
+| S2 | 模板→脚本 全链 | △ | ✗ | ✓ | ✗ | ✓ | golden 覆盖单 ABI；P8/P9/P10 覆盖计划与脚本一致性；CLI template 冒烟通过 | — |
+| S3 | 清单→回填→校验→渲染 全链 | ✓ | ✓ | — | — | ✗ | `native_abi_test.mbt` 的 plan→attach→validate→render 全链在码 | — |
+| S4 | JDK 采集快照→评估→诊断 | ✓ | ✗ | — | △ | ✗ | 受控快照在码；真实 oracle 可选 | R |
+| C1 | 密钥零嵌入/零泄漏 | ✓ | ✓ | ✓ | — | ✓ | 四入口+渲染泄漏断言、变异自检与 CLI stdout 无泄漏冒烟在码 | — |
+| C2 | 穿越/注入拒绝 | ✓ | ✓ | ✓ | — | ✗ | heredoc/路径/soname 负例与变异语料在码 | — |
+| C3 | 未登记 fail-closed | ✓ | ✗ | — | — | ✗ | 清单/渲染拒绝在码 | — |
+| C4 | 脚本失败阻断语义 | ✓ | — | ✓ | — | — | `set -eu` 在码，哈希校验失败后不再复制 | — |
+| C5 | 防火墙（新函数不改旧语义） | ✓ | ✓ | ✓ | — | ✗ | P7 由每包 DoD 与 `tools/ref-scan.sh` 承载 | — |
+| C6 | 许可红线（F-D 零入库） | ✓ | — | — | — | — | 零文件 fixture、零二进制（B15）；`tools/ref-scan.sh` 在码 | — |
+| C7 | CLI flag 保真（官方工具面） | ✓ | — | ✓ | ✓ | ✗ | 官方 flag 映射与静态 oracle 在码 | — |
 
 ### 6.2 错误变体触发簿记（14/14 强制）
 
@@ -169,7 +169,7 @@ R runner：样本路径 + 登记哈希 → 哈希不符拒绝执行 → 规范�
 |---|---|---|
 | （无） | — | 当前基线零 #skip（2026-11-16 实测 grep 零命中） |
 
-计数口径：79 条声明 − 0 条 #skip = 79 执行，79 通过（wasm 与 native 各一次，2026-11-16）；`--include-skipped` 结果与常规一致（无 skip）。未来 L3/R 层 SKIPPED 用例一律单列本表，退出码 78 口径，不得写成通过。
+计数口径：110 条声明 − 0 条 #skip = 110 执行，110 通过（wasm 与 native 各一次，2026-11-26）；`--include-skipped` 结果与常规一致（无 skip）。未来 L3/R 层 SKIPPED 用例一律单列本表，退出码 78 口径，不得写成通过。
 
 ### 6.5 验收 ID 双向追溯表
 
@@ -229,14 +229,14 @@ R runner：样本路径 + 登记哈希 → 哈希不符拒绝执行 → 规范�
 | 校验拒绝 | 同上但 `--package bad` | 退出码 1；stderr 含 `InvalidPackage`；stdout 无渲染文本 |
 | 用法错误 | `moon run cmd/main -- nonsense` | 退出码 2；stderr 用法提示 |
 | 密钥拒绝 | `--keystore-ref "password=abc"` | 退出码 1；stderr 含 `KeyMaterialEmbedded`；stdout 全文无 `password=abc` |
-| JDK 探测 | `moon run cmd/main -- probe-jdk --java-home "C:\jdk17" --required-major 17 --existing "C:\jdk17"` | 退出码 0；stdout 含 JdkFound |
+| JDK 探测 | `moon run cmd/main -- probe-jdk --java-home "<JDK目录>" --required-major 17 --existing "<JDK目录>"` | 退出码 0；stdout 含 JdkFound |
 
-记录行/JSON 契约冻结口径：本库当前无 CLI 记录行契约（B14）；W8 落地时 stdout 渲染文本以 golden 冻结、gates 输出以 7 行常量冻结，变更即破坏。退出码矩阵 **0/1/2** 逐例断言；失败路径退出码**实跑**（防 fail-open 退出码 0 先例）。
+记录行/JSON 契约冻结口径：`cmd/main` 已提供 `gates` / `render` / `template` / `probe-jdk` 薄 CLI；stdout 渲染文本以 golden 冻结、gates 输出以 7 行常量冻结，变更即破坏。退出码矩阵 **0/1/2** 逐例断言；失败路径退出码由 `tools/cli-smoke.ps1` 实跑（防 fail-open 退出码 0 先例）。
 
 ## 8. L5 元契约门禁
 
 1. **快照门禁**：`moon info` + `git diff --exit-code -- pkg.generated.mbti cmd/main/pkg.generated.mbti`（ci.yml 已在码）；加法包 diff 必须纯加法。
-2. **双目标等价**：`tools/parity.sh`（W9）——wasm/native 各跑 `moon test` 并比对渲染类用例输出逐字节 diff=0；现状手工双跑已验证 79/79×2（B2）。
+2. **双目标等价**：`tools/parity.sh`——wasm/native 各跑 `moon test` 并比对渲染类用例输出逐字节 diff=0；现状手工双跑已验证 110/110×2。
 3. **错误簿记门禁**：§6.2 与测试代码双向核对（grep 变体名），缺一即红；MissingGate 人工触发单列。
 4. **变异自检**：`tools/mutation-selfcheck.sh`（W9；2026-11-26 对齐本节）注入 6 类缺陷——**A 组（本节规定）** ①跳过 `validate_native_manifest` 哈希检查 ②放行 `looks_like_key_material` 恒 false ③篡改 `step_rank` 使 Zipalign>Apksigner；**B 组（工作包缺陷回归）** ④移除渲染头 `set -eu`（W2）⑤V31 轮换标记失效（W3）⑥`jdk_major` 位数上限失效（W6）——每类必须使套件变红，还原后 110/110 复绿。
 5. **计数纪律**：#skip 不计通过；测试过滤串以 `*` 结尾防空转假绿；一切计数以实跑为准。

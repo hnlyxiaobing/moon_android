@@ -13,7 +13,7 @@
 |---|---|---|
 | B1 | 公开面实测：14 pub fn / 24 pub(all) 值类型（15 struct + 9 enum）/ 14 错误变体 / 1 trait（`BuildPlanner`）。README §3 API 索引**漏列 `pub trait BuildPlanner`**（漂移） | `pkg.generated.mbti` 全文；`README.md` §3 |
 | B2 | 五门禁全绿（2026-11-16 本机实测，wasm）；native 后端测试亦 79/79；全仓库 `#skip` 计数为 0 | 本机实跑；`grep '#skip' *.mbt` 零命中 |
-| B3 | 测试声明数实测 79（8 个测试文件：25+14+10+1+13+3+11+2），与 README「79/79」一致；Git 提交数实测 **18**，仓库外申报材料称 17（计数漂移，需在仓库外材料侧修正） | `Select-String '^test '` 分文件计数；`git rev-list --count HEAD` = 18 |
+| B3 | 测试声明数实测 110（11 个测试文件）；提交数属于易变仓库状态，不作为产品交付事实。历史申报中的 17/18 仅保留为 2026-11-16 时点记录，本文不维护当前提交计数 | `Select-String '^test '` 分文件计数；历史记录见本节「对历史口径的修正」 |
 | B4 | `plan_build` 恒产出规范 10 步（`canonical_steps()`），`InvalidStepOrder` 从 `plan_build` **不可达**；该变体仅经 `render_script` / `render_template_script` 对手造/篡改计划可达。README §1「plan_build …违规抛 InvalidStepOrder」表述误导（漂移） | `moon_android.mbt` `canonical_steps`/`validate_step_order`/`plan_build`；`moon_android_test.mbt` L518 负例走 `render_script` |
 | B5 | `ToolchainVersions` 实测 **8 字段**：7 个必锁（moon_cli/moonc/core/ndk/build_tools/platform/jdk，任一为空 → `ToolchainNotLocked`）+ 可选 `cmake : String?`（缺失 → `MissingTool`）。代码注释与实现一致；仓库外申报材料「7 字段版本锁」措辞不精确 | `moon_android.mbt` L51-60、`first_unlocked_field` L306-329、`tool_version` L352-380 |
 | B6 | 密钥引用制四入口拒绝 `KeyMaterialEmbedded` 属实：`plan_build`（L790）、`render_script` 经 `plan_steps_text`（L829）、`plan_template` 经 `plan_build`（L457）、`render_template_script`（L537） | `moon_android.mbt`；`template.mbt` |
@@ -38,7 +38,7 @@
 | B25 | 测试夹具 `build_tools: "34.0.0"`/`platform: "android-34"`/`jdk: "17"` 与版本锁口径一致；README §6「本机 build-tools 35.0.0 与锁值差距」为环境事实 [需本地复核] | `moon_android_test.mbt` `locked_toolchain` L7-18；`README.md` §6 |
 
 **对历史口径的修正**：
-1. 申报材料「17 条有效提交」→ 实测 **18**（B3；仓库外材料侧修正）。
+1. 历史申报材料「17 条有效提交」与当时实测 18 条的差异，仅作为 2026-11-16 历史口径保留；提交数不再作为当前交付结论（B3）。
 2. 申报材料「ToolchainVersions 7 字段版本锁」→ 结构体 **8 字段**（7 必锁 + 1 可选，B5）。
 3. 申报材料「verify_artifact 校验……size/sha256……与计划一致」→ size/sha256 仅规格检查，计划无期望值可比（B8）。
 4. README「plan_build 违规抛 InvalidStepOrder」→ 该变体仅渲染入口对篡改计划可达（B4）。

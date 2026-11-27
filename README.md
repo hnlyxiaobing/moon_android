@@ -1,7 +1,7 @@
 # moon_android · Android 打包链计划层
 
 > 独立发布单元 ｜ L4 工程交付 ｜ `preferred_target = wasm` ｜ Apache-2.0
-> 状态：`moon test` **110/110** 通过（2026-11-26 复核，wasm 与 native 双目标 parity）；本文件是本仓库唯一**说明**文档（docs/ 存放带日期的开发/测试设计文档与 CHANGELOG）。
+> 状态：`moon test` **110/110** 通过（2026-11-27 本机复验，wasm 与 native 双目标 parity）；本文件是本仓库唯一**说明**文档（docs/ 存放带日期的开发/测试设计文档与 CHANGELOG）。
 > 公开 API 以 `pkg.generated.mbti` 为准（由 `moon info` 生成，禁手工编辑）；加法性变更须登记簿记 + 快照审阅 + 快照门禁。
 
 ## 1. 定位与边界
@@ -18,7 +18,7 @@
 - `check_sdk_range` / `check_entry_url` 值化校验报告（零 raise；调用方据报告自行拒绝，不改 `plan_build` 放行行为）
 - `plan_extra_native_libs`：`extra_native_libs` 由组合根经本函数消费，`plan_build` 不自动入包
 - `probe_jdk` 纯评估器（version=None fail-open 为明示设计）；`probe_jdk_strict` 为 fail-closed 替代入口
-- 18 个公开函数 / 26 个值类型 / 14 个 `MoonAndroidError` 构造
+- 18 个顶层公开函数 / 26 个值类型 / 14 个 `MoonAndroidError` 构造
 
 **非目标**
 
@@ -29,14 +29,14 @@
 
 - 只做计划配置层，解析库不打包；先验证一次性脚本、再抽象为模板。
 - G-1 缺陷已修复（2026-11-09）：`Assemble` 先把 `.so` stage 到 `lib/<abi>/` 再入包，两处 golden 书面重录；旧文档中「待维护者裁决」的表述已作废。
-- 版本锁（build-tools 34.0.0 / android-34 / JDK 17）与 `--deny-warn` 门禁遵循工作区统一口径。
+- 本仓库 CLI 内置 `locked_toolchain`，CI 工具链安装策略以本仓库 workflow 为准；`--deny-warn` 为固定门禁，不依赖工作区统一口径。
 - `min_sdk < 24` 必须启用 v1 签名、V31 须启用 v3 签名。
 - `MissingGate` 为保留错误变体（当前库内无触发点，不删不强行接线）；`ci_gate_plan()` 仅为建议序列，不代表 CI 实况。
 - 渲染脚本头部 `set -eu`（W2，2026-11-16 裁决）：任一命令失败即终止，资产哈希校验失败后不再复制；两处 golden 书面重录。
 - apksigner 命令只用官方 flag（W3，2026-11-16 裁决）：无 `--v31-signing-enabled`（官方不存在）；V31 渲染为轮换语义注释 + v3 flag，并显式传 `--min-sdk-version` / `--max-sdk-version`。
 - `jdk_major` 每段数字限 9 位（W6）：防 Int32 回绕伪匹配，超限 fail-closed 返回 None。
 
-## 3. 公开 API 索引（自动抽取 `pkg.generated.mbti` 的 `pub` 声明行；完整字段见快照）
+## 3. 公开 API 索引（顶层函数、值类型与方法；完整字段见 `pkg.generated.mbti`）
 
 ```text
 pub fn abi_dir_name(Abi) -> String
@@ -57,6 +57,8 @@ pub fn render_script(BuildPlan) -> String raise MoonAndroidError
 pub fn render_template_script(GeneratedTree) -> String raise MoonAndroidError
 pub fn validate_native_manifest(Array[NativeLib], Array[Abi]) -> Unit raise MoonAndroidError
 pub fn verify_artifact(BuildPlan, Artifact) -> Bool raise MoonAndroidError
+pub(all) suberror MoonAndroidError {
+pub fn MoonAndroidError::to_repr(Self) -> @debug.Repr
 pub(all) enum Abi {
 pub(all) enum ActivityKind {
 pub(all) struct Artifact {
@@ -67,6 +69,15 @@ pub(all) enum BuildProfile {
 pub(all) enum BuildStep {
 pub(all) struct EntryUrlReport {
 pub(all) enum Gate {
+  FmtCheck
+  Check
+  CheckDenyWarn
+  TestCoverage
+  Bench
+  InfoSnapshot
+  VersionLock
+}
+pub fn Gate::to_repr(Self) -> @debug.Repr
 pub(all) struct GeneratedFile {
 pub(all) enum GeneratedKind {
 pub(all) struct GeneratedTree {
